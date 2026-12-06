@@ -17,7 +17,21 @@ Email:    demo@moviebook.com
 Password: Demo@1234
 ```
 
-> Register this account on the live site first if it doesn't already exist, or replace these with real demo credentials before sharing. Don't use your own personal login here.
+**Theatre owner** (add a theatre, movies and shows; adds a "My Theatre" link to the top bar):
+
+```
+Email:    owner@moviebook.com
+Password: Owner@1234
+```
+
+**Admin** (approve theatre listings, see owners and bookings, fix posters; adds "Admin" and "Posters" links):
+
+```
+Email:    admin@moviebook.com
+Password: Admin@1234
+```
+
+> These accounts are created by `npx tsx scripts/seedDemoUsers.ts` in the backend repository. New theatre owners can also register at `/register/owner`. New theatres need admin approval before they appear on the site.
 
 ## Tech Stack
 
@@ -87,7 +101,10 @@ src/
 │   ├── Checkout.tsx       # payment form + booking confirmation screen
 │   ├── MyBookings.tsx     # booking history, download ticket, cancel
 │   ├── Login.tsx / Register.tsx
-│   └── AdminPosters.tsx   # paste a poster URL for any movie
+│   ├── OwnerRegister.tsx  # theatre owner sign-up
+│   ├── OwnerDashboard.tsx # owner: theatres, movies and shows
+│   ├── AdminDashboard.tsx # admin: approve theatres, owners, bookings
+│   └── AdminPosters.tsx   # admin: paste a poster URL for any movie
 ├── components/
 │   ├── Navbar.tsx
 │   ├── MovieCard.tsx

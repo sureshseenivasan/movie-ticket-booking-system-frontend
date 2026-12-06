@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { Link, useNavigate } from "react-router-dom";
 
-import api from "../api/api";
-
 import { useAuth } from "../context/AuthContext";
+
+import { useRole } from "../hooks/useRole";
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -13,31 +13,8 @@ const Navbar = () => {
 
   const [query, setQuery] = useState("");
 
-  // Admin links are shown only when the server confirms this user is an admin
-  const [isAdmin, setIsAdmin] = useState(false);
-
-  useEffect(() => {
-    if (!user) {
-      setIsAdmin(false);
-
-      return;
-    }
-
-    let cancelled = false;
-
-    api
-      .get("/admin/check")
-      .then(() => {
-        if (!cancelled) setIsAdmin(true);
-      })
-      .catch(() => {
-        if (!cancelled) setIsAdmin(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
+  // The server decides the role; each role sees its own links
+  const { isAdmin, isOwner } = useRole();
 
   const handleLogout = () => {
     logout();
@@ -96,14 +73,22 @@ const Navbar = () => {
 
           {user ? (
             <>
-              <Link to="/bookings" className={linkClass}>
-                My Bookings
-              </Link>
+              {!isAdmin && !isOwner && (
+                <Link to="/bookings" className={linkClass}>
+                  My Bookings
+                </Link>
+              )}
+
+              {isOwner && (
+                <Link to="/owner" className={linkClass}>
+                  My Theatre
+                </Link>
+              )}
 
               {isAdmin && (
                 <>
-                  <Link to="/admin/theaters" className={linkClass}>
-                    Theaters
+                  <Link to="/admin" className={linkClass}>
+                    Admin
                   </Link>
 
                   <Link to="/admin/posters" className={linkClass}>

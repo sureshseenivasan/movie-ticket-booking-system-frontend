@@ -62,6 +62,10 @@ const Register = () => {
           <Link to="/login" className="font-semibold text-[#f84464]">
             Login
           </Link>
+          {" · "}
+          <Link to="/register/owner" className="font-semibold text-[#f84464]">
+            Own a theatre? Register here
+          </Link>
         </>
       }
     >

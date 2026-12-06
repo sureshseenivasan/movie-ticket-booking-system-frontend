@@ -2,7 +2,6 @@ import {BrowserRouter, Routes,Route,} from "react-router-dom";
 
 import { AuthProvider,} from "./context/AuthContext";
 
-import ProtectedRoute from "./components/ProtectedRoute";
 
 import Navbar from "./components/Navbar";
 
@@ -20,7 +19,11 @@ import Checkout from "./pages/Checkout";
 
 import MyBookings from "./pages/Mybookings";
 import AdminPosters from "./pages/AdminPosters";
-import AdminTheaters from "./pages/AdminTheaters";
+import UserOnly from "./components/UserOnly";
+import OwnerRegister from "./pages/OwnerRegister";
+import OwnerDashboard from "./pages/OwnerDashboard";
+import AdminDashboard from "./pages/AdminDashboard";
+
 
 function App() {
 
@@ -34,57 +37,22 @@ function App() {
 
           <Navbar />
 
-          <Routes>
 
-            <Route
-              path="/"
-              element={<Home />}
-            />
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/movies/:id" element={<MovieDetails />} />
 
-            <Route
-              path="/login"
-              element={<Login />}
-            />
+              <Route path="/seats/:showtimeId" element={<UserOnly><SeatSelection /></UserOnly>} />
+              <Route path="/checkout/:showtimeId" element={<UserOnly><Checkout /></UserOnly>} />
+              <Route path="/bookings" element={<UserOnly><MyBookings /></UserOnly>} />
 
-            <Route
-              path="/register"
-              element={<Register />}
-            />
-
-            <Route
-              path="/movies/:id"
-              element={<MovieDetails />}
-            />
-
-            <Route
-              path="/seats/:showtimeId"
-              element={
-                <ProtectedRoute>
-                  <SeatSelection />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/checkout/:showtimeId"
-              element={
-                <ProtectedRoute>
-                  <Checkout />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/bookings"
-              element={
-                <ProtectedRoute>
-                  <MyBookings />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/admin/posters" element={<AdminPosters />} />
-            <Route path="/admin/theaters" element={<AdminTheaters />} />
-          </Routes>
+              <Route path="/admin/posters" element={<AdminPosters />} />
+              <Route path="/register/owner" element={<OwnerRegister />} />
+              <Route path="/owner" element={<OwnerDashboard />} />
+              <Route path="/admin" element={<AdminDashboard />} />
+            </Routes>
 
 
         </div>

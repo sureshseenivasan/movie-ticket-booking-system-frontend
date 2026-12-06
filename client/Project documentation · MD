@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-MovieBook is a full-stack movie ticket booking web application. Users browse movies, choose a showtime and city, select seats on an interactive seat map, pay online (Razorpay) or at the theater, and receive their booking confirmation by email and SMS with a downloadable PDF ticket. Admin users can manage movie posters and add new theaters.
+MovieBook is a full-stack movie ticket booking web application. Users browse movies, choose a showtime and city, select seats on an interactive seat map, pay online (Razorpay) or at the theater, and receive their booking confirmation by email and SMS with a downloadable PDF ticket. Theatre owners register in the app and manage their own theatres, movies and shows; an admin approves each theatre listing before it appears on the site.
 
 ## 2. Live Links
 
@@ -15,19 +15,33 @@ MovieBook is a full-stack movie ticket booking web application. Users browse mov
 
 ## 3. Demo Credentials
 
-**Regular user** (book tickets, view/cancel bookings):
+**Regular user** (browse, book tickets, pay, My Bookings):
 ```
 Email:    demo@moviebook.com
 Password: Demo@1234
 ```
 
-**Admin** (manage posters, add/delete theaters):
+**Theatre owner** (manage their own theatres, movies and shows):
+```
+Email:    owner@moviebook.com
+Password: Owner@1234
+```
+
+**Admin** (approve theatre listings, oversight, poster fixes):
 ```
 Email:    admin@moviebook.com
 Password: Admin@1234
 ```
 
-> These accounts are created by `npx tsx scripts/seedDemoUsers.ts` (see Section 7). They are demo accounts only: the admin can add or delete theaters and change movie posters, nothing more.
+> These accounts are created by `npx tsx scripts/seedDemoUsers.ts` (see Section 7). New theatre owners can also register themselves at `/register/owner`.
+
+### Reviewer walkthrough (about 5 minutes)
+
+1. **Owner:** log in as the owner (or register a new one at `/register/owner`). Under **My Theatre → Theatres**, add a theatre. It is saved as *Waiting for admin approval* and is **not** visible on the site yet. Shows cannot be added until it is approved.
+2. **Admin:** log out, log in as the admin, open **Admin → Theatres**, and **Approve** the new theatre (or reject it with a reason, which the owner then sees).
+3. **Owner:** log back in. Under **Movies**, add a movie (or pick an existing one). Under **Shows**, add a show by choosing theatre, screen, movie, date, time and price. Nothing is created automatically: every show is added by hand.
+4. **User:** log in as the demo user. The new show appears on the movie page, in the right city. Pick seats and pay (Razorpay test mode, see Section 8).
+5. **Admin:** the booking appears under **Admin → Bookings**.
 
 ## 4. Architecture
 
@@ -41,7 +55,7 @@ Password: Admin@1234
                         ┌──────────────────────────┼──────────────────────────┐
                         ▼                           ▼                          ▼
                  ┌─────────────┐           ┌─────────────┐           ┌─────────────┐
-                 │  MongoDB    │           │  Razorpay   │           │   Resend /  │
+                 │  MongoDB    │           │  Razorpay   │           │   Brevo /   │
                  │   Atlas     │           │  (payments) │           │   Twilio    │
                  └─────────────┘           └─────────────┘           └─────────────┘
                                                                        (email / SMS)
@@ -59,7 +73,7 @@ not called live by the running app.
 | Database | MongoDB (Atlas) |
 | Auth | JWT (JSON Web Tokens) |
 | Payments | Razorpay (Checkout.js + server-side order creation and signature verification) |
-| Email | Resend |
+| Email | Brevo (transactional email API) |
 | SMS | Twilio (optional) |
 | Hosting | Netlify (frontend), Render (backend) |
 
@@ -73,33 +87,64 @@ not called live by the running app.
 - Booking confirmation screen with a downloadable PDF ticket
 - Automatic booking confirmation by email, with optional SMS
 - "My Bookings" page: view, download ticket, and cancel any booking
-- **Admin: Manage Theaters** — add new theaters, screens, and seat counts
-- **Admin: Manage Posters** — correct a movie's poster by pasting an image URL
+- **Theatre owners:** register, add their theatre (screens and seats), add movies, and add shows by hand
+- **Admin:** approve or reject theatre listings, see owners, bookings and totals
+- **Admin: Manage Posters:** correct a movie's poster by pasting an image URL
 - JWT-based login/register
 
-## 7. Admin Guide
+## 6a. User roles
+
+| | Regular user | Theatre owner | Admin |
+|---|---|---|---|
+| Browse movies, showtimes and theatres | ✓ | ✓ | ✓ |
+| Select seats, pay (Razorpay) or reserve (cash) | ✓ | — | — |
+| My Bookings, cancel, download ticket, booking email/SMS | ✓ | — | — |
+| Register their own account | ✓ (`/register`) | ✓ (`/register/owner`) | — (created by script) |
+| Add and edit their own theatres | — | ✓ (needs admin approval) | — |
+| Add movies; edit or delete the ones they added | — | ✓ | — |
+| Add and delete shows at their approved theatres | — | ✓ | — |
+| Approve or reject theatre listings | — | — | ✓ |
+| See owners, bookings and platform totals | — | — | ✓ |
+| Fix a movie's poster | — | — | ✓ |
+
+Admins do **not** add theatres, movies or shows. Owners can only see and change their own theatres and shows.
+
+The role is stored on the user (`role: "user" | "owner" | "admin"`) and checked on the server for every request, so it can't be bypassed from the browser. The booking endpoints (`/bookings`, `/seat-locks`, `/payments/create-order`, `/payments/verify`) return **403** for owner and admin accounts, and the frontend hides the booking links and shows a message on those pages.
+
+## 7. Owner and Admin Guide
 
 ### Creating the demo accounts
 
-Admin status is stored on the user (`role: "admin"`) and is never granted by registration. The demo accounts are created by a script:
+Roles are stored on the user and are never granted by the normal registration form. The demo accounts are created by a script:
 
 ```bash
 cd server
 npx tsx scripts/seedDemoUsers.ts
 ```
 
-It creates (or repairs) `demo@moviebook.com` and `admin@moviebook.com` using the database in `MONGODB_URI`, so if the deployed backend uses the same database the accounts work on the live site too. To make any other registered user an admin, run `npx tsx scripts/makeAdmin.ts their@email.com`.
+It creates (or repairs) the three demo accounts above using the database in `MONGODB_URI`, so if the deployed backend uses the same database the accounts work on the live site too. To make any other registered user an admin, run `npx tsx scripts/makeAdmin.ts their@email.com`.
 
-### Managing theaters
+### Theatre owner
 
-Log in as the admin. A **Theaters** link appears in the top bar (it is hidden for normal users); it opens `/admin/theaters`, where you can:
-- Add a theater: name, city/location, address, number of screens, seats per screen.
-- Tick "create showtimes" (on by default) so the new theater gets showtimes for the next 7 days for the top-rated movies. The city filter and movie pages are built from showtimes, so this is what makes a new theater show up on the site.
-- Delete a theater. A theater that already has showtimes cannot be deleted.
+Owners register at `/register/owner` and then use **My Theatre** (`/owner`):
 
-### Managing posters
+- **Theatres.** Add a theatre (name, city, address, number of screens, seats per screen). It starts as *Waiting for admin approval*. If an admin rejects it, the owner sees the reason, edits the theatre and resubmits it. A theatre with shows can't be deleted, and its screens can't be changed.
+- **Movies.** Add a movie (title, language, genres, length, release date, optional poster). Movies already in the list don't need to be added again; owners just pick them when adding a show. Owners can edit or delete only the movies they added.
+- **Shows.** Choose an approved theatre, a screen, a movie, a date, a start time and a price. The end time is worked out from the movie's length. The server refuses past dates, times that have already passed today, and a show that overlaps another one on the same screen. A show with bookings can't be deleted.
 
-Go to `/admin/posters`. Paste a correct image URL (e.g. copied from Wikipedia or TMDB) for any movie and save — updates instantly.
+Only shows at **approved** theatres are visible to movie-goers, and only from today onwards.
+
+### Admin
+
+Admins use **Admin** (`/admin`):
+
+- **Overview:** theatres waiting for approval, owners, users, movies, shows, bookings and booking value.
+- **Theatres:** filter by Pending / Approved / Rejected. **Approve** a theatre to put it and its shows on the site, or **Reject** it with a reason the owner will see. Rejecting an approved theatre takes it and its shows off the site again.
+- **Owners:** every registered owner with their theatre counts.
+- **Bookings:** the latest 100 confirmed bookings, read-only.
+- **Posters** (`/admin/posters`): paste a corrected poster URL for any movie.
+
+Theatres that existed before owner accounts were added have no owner and count as approved.
 
 ## 8. Payment Flow (Razorpay)
 
@@ -119,43 +164,56 @@ Card number: 4111 1111 1111 1111
 Expiry:      any future date
 CVV:         any 3 digits
 ```
-For UPI testing in test mode, Razorpay's checkout simulates success automatically for any UPI ID ending in `@razorpay`.
+Pay with the **Cards** or **Netbanking** option in test mode. For netbanking, pick any bank and Razorpay shows a mock page with Success and Failure buttons. No real money moves in test mode.
+
+**Do not use the UPI option to test.** The Razorpay window shows a UPI QR code (there is no "enter UPI ID" box, because UPI Collect was retired by NPCI from 28 February 2026). A QR code shown in test mode can't be paid from GPay, PhonePe or any real UPI app, which will say the UPI ID is not valid. UPI QR and app payments only work in live mode, with live keys and real money.
 
 ## 9. Database Schema (collections)
 
 | Collection | Key fields |
 |---|---|
-| `users` | name, email, password (hashed), phone, role (`user` or `admin`) |
-| `movies` | title, description, genre[], language, releaseDate, duration, poster, rating |
-| `theaters` | name, location, address, screens: [{ name, totalSeats }] |
+| `users` | name, email, password (hashed), phone, role (`user`, `owner` or `admin`) |
+| `movies` | title, description, genre[], language, releaseDate, duration, poster, rating, createdBy (the owner who added it) |
+| `theaters` | name, location, address, screens: [{ name, totalSeats }], owner, status (`PENDING`, `APPROVED`, `REJECTED`; none = approved), rejectionReason |
 | `showtimes` | movie, theater, screen, showDate, startTime, endTime, price, totalSeats, availableSeats, bookingSeats[] |
 | `seats` | showtime, seatNumber, row, seatType, price, status |
 | `bookings` | user, showtime, seats[], totalAmount, bookingStatus, paymentStatus, bookingNumber, razorpayOrderId, razorpayPaymentId |
 
 ## 10. API Reference
 
-See `server/README.md` for the full endpoint table. New endpoints added for this update:
+See `server/README.md` for the main endpoint table. Endpoints for roles, owners and admins:
 
-| Route | Method | Auth | Description |
+| Route | Method | Who | Description |
 |---|---|---|---|
-| `/admin/check` | GET | ✓ Admin | Confirms the logged-in user is an admin |
-| `/admin/theaters` | GET | ✓ Admin | List theaters |
-| `/admin/theaters` | POST | ✓ Admin | Create a theater (optionally with showtimes) |
-| `/admin/theaters/:id` | PUT | ✓ Admin | Update a theater |
-| `/admin/theaters/:id` | DELETE | ✓ Admin | Delete a theater (blocked if it has showtimes) |
-| `/admin/movies/:id/poster` | PATCH | ✓ Admin | Update a movie's poster URL |
-| `/seat-locks` | POST | ✓ | Lock seats for 10 minutes before online payment |
-| `/payments/create-order` | POST | ✓ | Create a Razorpay order for a booking |
-| `/payments/verify` | POST | ✓ | Verify a completed Razorpay payment |
+| `/account/role` | GET | any logged-in user | The caller's role |
+| `/owner/register` | POST | public | Register a theatre owner account |
+| `/owner/theatres` | GET, POST | owner | List / add own theatres (new ones start `PENDING`) |
+| `/owner/theatres/:id` | PUT, DELETE | owner | Edit (rejected ones are resubmitted) / delete own theatre |
+| `/owner/movies` | GET, POST | owner | List all movies / add a movie |
+| `/owner/movies/:id` | PUT, DELETE | owner | Edit / delete a movie the owner added |
+| `/owner/shows` | GET, POST | owner | List own upcoming shows / add one show |
+| `/owner/shows/:id` | DELETE | owner | Delete a show with no bookings |
+| `/admin/check` | GET | admin | Confirms the caller is an admin |
+| `/admin/stats` | GET | admin | Platform totals |
+| `/admin/theatres?status=` | GET | admin | List theatres with owner details |
+| `/admin/theatres/:id/approve` | PATCH | admin | Approve a theatre |
+| `/admin/theatres/:id/reject` | PATCH | admin | Reject a theatre (reason required) |
+| `/admin/owners` | GET | admin | List theatre owners |
+| `/admin/bookings` | GET | admin | Latest confirmed bookings |
+| `/admin/movies/:id/poster` | PATCH | admin | Update a movie's poster URL |
+| `/showtimes`, `/showtimes/:id` | GET | public | Shows of approved theatres, from today onwards |
+| `/seat-locks` | POST | user | Lock seats for 10 minutes before online payment |
 
 ## 11. Deployment
 
-See `client/README.md` and `server/README.md` for full Netlify/Render setup steps, including required environment variables (`VITE_API_URL`, `VITE_RAZORPAY_KEY_ID` on the frontend; `MONGODB_URI`, `JWT_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RESEND_API_KEY`, `TWILIO_*`, `TMDB_API_KEY` on the backend).
+See `client/README.md` and `server/README.md` for full Netlify/Render setup steps, including required environment variables (`VITE_API_URL`, `VITE_RAZORPAY_KEY_ID` on the frontend; `MONGODB_URI`, `JWT_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `BREVO_API_KEY`, `EMAIL_FROM`, `TWILIO_*`, `TMDB_API_KEY` on the backend).
 
 ## 12. Known Limitations
 
-- Admin accounts are created by a backend script, not through the UI — intentional, to keep admin grants deliberate. The demo admin credentials are published in this document, so remove or change that account after the project has been reviewed.
-- Resend's free sandbox can only email the address you signed up with on Resend, until a custom domain is verified.
+- Admin accounts are created by a backend script, not through the UI: intentional, to keep admin grants deliberate. The demo admin and owner credentials are published in this document, so remove or change those accounts after the project has been reviewed.
+- Theatre owners can't see the bookings made at their theatre yet; only admins can (read-only).
+- Owner and admin accounts can't book tickets; use a regular user account for that.
+- `EMAIL_FROM` must be a sender address verified in Brevo. The free plan allows 300 emails a day, and mail from a free-mail address (such as Gmail) can land in the spam folder.
 - Twilio's trial tier can only SMS verified numbers.
 - Render's free tier sleeps after 15 minutes of inactivity; the first request after idle time may take 30-60 seconds.
 - Seat layout is fixed at 12×12 per screen.

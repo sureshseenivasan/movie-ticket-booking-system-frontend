@@ -46,7 +46,10 @@ const Login = () => {
 
       login(token, user);
 
-      navigate("/");
+      // Owners and admins go straight to their own dashboard
+      const role = (user as any)?.role;
+
+      navigate(role === "owner" ? "/owner" : role === "admin" ? "/admin" : "/");
     } catch (error: any) {
       setError(error.response?.data?.message || "Login failed");
     } finally {
